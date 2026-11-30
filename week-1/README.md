@@ -1,6 +1,6 @@
 # Nädal 1: SQL Basics - UrbanStyle'i andmete uurimine
 
-<img width="483" height="400" alt="Screenshot 2026-10-07 at 01 01 34" src="https://github.com/user-attachments/assets/914a1fd6-478a-46ab-8ba5-8965d2263fa3" />
+<img width="1536" height="1024" alt="ae3e5426-23bf-4de6-8aad-7023ae6ae8e8" src="https://github.com/user-attachments/assets/28ec5e09-d682-4bb2-9fc2-46e2e7cc4d64" />
 
 ## Skoop:
 Products tabeli uurimine, dokumenteerimine ning kokkuvõte teistele meeskonna liikmetele
