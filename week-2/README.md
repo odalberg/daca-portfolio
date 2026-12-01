@@ -1,2 +1,88 @@
-<img width="500" height="200" alt="hd1" src="https://github.com/user-attachments/assets/b6a4724a-36f9-454a-a91c-c67a8b926939" />
-<img width="500" height="200" alt="hd2" src="https://github.com/user-attachments/assets/80d3c62d-e7b5-4935-bbd3-b4417b4af1fa" />
+# week_2
+
+```sql
+-- Test koopia sales tabelist
+CREATE TABLE sales_test AS SELECT * FROM sales;
+ALTER TABLE sales_test ADD COLUMN IF NOT EXISTS id SERIAL;
+SELECT COUNT(*) AS ridade_arv FROM sales_test;
+```
+
+```sql
+-- Leia duplikaadid — millised tellimused (arved) korduvad?
+SELECT invoice_id, COUNT(*) AS koopiate_arv
+FROM sales_test
+GROUP BY invoice_id
+HAVING COUNT(*) > 1
+ORDER BY koopiate_arv DESC;
+```
+
+```sql
+-- Loe kokku duplikaatsete ridade arv:
+SELECT
+    COUNT(*) AS duplikaadid,
+    ROUND(SUM(total_price)::numeric, 2) AS rahaline_vaartus_€
+    --SUM(quantity) AS duplikaatide_toodete_arv
+FROM sales_test
+WHERE id NOT IN (
+    SELECT MIN(id)
+    FROM sales_test
+    GROUP BY invoice_id
+);
+```
+
+| duplikaadid | rahaline_vaartus_€ |
+| --- | --- |
+| 5116 | 1465053.29 |
+
+```sql
+-- Leia NULL väärtused olulistes väljades:
+SELECT
+    COUNT(*) FILTER (WHERE customer_id IS NULL) AS null_customer_id,
+    COUNT(*) FILTER (WHERE sale_date IS NULL) AS null_sale_date,
+    COUNT(*) FILTER (WHERE total_price IS NULL) AS null_total_price
+FROM sales_test;
+```
+
+| null_customer_id | null_sale_date | null_total_price |
+| --- | --- | --- |
+| 1487 | 0 | 0 |
+
+```sql
+-- Kontrolli kuupäevade formaati — kas on tuleviku kuupäevi?
+SELECT COUNT(*) AS tuleviku_kuupaevad
+FROM sales_test
+WHERE sale_date > CURRENT_DATE
+   OR sale_date < DATE '2020-01-01';   -- UrbanStyle.ltd asutati 2020
+```
+
+| tuleviku_kuupaevad |
+| --- |
+| 0 |
+
+```sql
+SELECT 
+    -- 1. State BEFORE cleaning (entire table)
+    COUNT(*) AS ridade_arv,
+    ROUND(SUM(total_price)::numeric, 2) AS kaive_€,
+    
+    -- 2. Duplicate rows to be removed
+    COUNT(*) FILTER (
+        WHERE id NOT IN (SELECT MIN(id) FROM sales_test GROUP BY invoice_id)
+    ) AS duplikaadid,
+    ROUND(SUM(total_price) FILTER (
+        WHERE id NOT IN (SELECT MIN(id) FROM sales_test GROUP BY invoice_id)
+    )::numeric, 2) AS duplikaatid_€,
+    
+    -- 3. Expected state AFTER cleaning
+    COUNT(*) FILTER (
+        WHERE id IN (SELECT MIN(id) FROM sales_test GROUP BY invoice_id)
+    ) AS korrektsed_read,
+    ROUND(SUM(total_price) FILTER (
+        WHERE id IN (SELECT MIN(id) FROM sales_test GROUP BY invoice_id)
+    )::numeric, 2) AS korrektne_kaive_eur
+FROM sales_test;
+```
+
+| ridade_arv | kaive_€ | duplikaadid | duplikaatid_€ | korrektsed_read | korrektne_kaive_eur |
+| --- | --- | --- | --- | --- | --- |
+| 15234 | 4374231.27 | 5116 | 1465053.29 | 10118 | 2909177.98 |
