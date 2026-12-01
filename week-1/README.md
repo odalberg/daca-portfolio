@@ -3,9 +3,9 @@
 <img width="3840" height="1432" alt="week1" src="https://github.com/user-attachments/assets/a38bc377-3328-4725-bf67-d6153ada8e4f" />
 
 ## 🔎 Skoop (Products tabel):
-- uurimine
-- dokumenteerimine
-- kokkuvõte teistele meeskonna liikmetele
+- Uurimine
+- Dokumenteerimine
+- Kokkuvõte teistele meeskonna liikmetele
 
 ## 📦 Products tabel:
 
