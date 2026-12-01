@@ -1,7 +1,6 @@
-# week_2
+# Nädal 2: SQL Cleaning - UrbanStyle'i andmete kvaliteet ja puhastamine
 
 <img width="2688" height="1152" alt="week2" src="https://github.com/user-attachments/assets/f1a05823-d3bd-4a65-8e64-a420ed867ef1" />
-
 
 ```sql
 -- Test koopia sales tabelist
