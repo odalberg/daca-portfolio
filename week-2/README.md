@@ -1,6 +1,30 @@
-# Nädal 2: SQL Cleaning - UrbanStyle'i andmete kvaliteet ja puhastamine
+# Nädal 2: SQL Cleaning - UrbanStyle'i andmete puhastamine
 
 <img width="2688" height="1152" alt="week2" src="https://github.com/user-attachments/assets/f1a05823-d3bd-4a65-8e64-a420ed867ef1" />
+
+## 🔎 Skoop (Sales tabel):
+- Uurimine
+- Dokumenteerimine
+- Kokkuvõte teistele meeskonna liikmetele
+
+## 🛒 Sales tabel
+
+| Väli | Andmetüüp |
+|:-----|:----------|
+| `id` | `int4` |
+| `sale_id` | `int4` |
+| `invoice_id` | `varchar` |
+| `sale_date` | `timestamp` |
+| `customer_id` | `int4` |
+| `product_id` | `int4` |
+| `quantity` | `int4` |
+| `unit_price` | `numeric` |
+| `total_price` | `numeric` |
+| `channel` | `varchar` |
+| `store_location` | `varchar` |
+| `payment_method` | `varchar` |
+
+## 💻 Päringud sales tabeli puhastamiseks:
 
 ```sql
 -- Test koopia sales tabelist
@@ -88,3 +112,20 @@ FROM sales_test;
 | ridade_arv | kaive_€ | duplikaadid | duplikaatid_€ | korrektsed_read | korrektne_kaive_eur |
 | --- | --- | --- | --- | --- | --- |
 | 15234 | 4374231.27 | 5116 | 1465053.29 | 10118 | 2909177.98 |
+
+<img width="433" height="222" alt="Screenshot 2026-12-01 at 23 22 37" src="https://github.com/user-attachments/assets/672cff45-1909-4d2a-b9b5-d6f99258518f" />
+
+## 💡 Kokkuvõte:
+
+Kokku müügiridu: **15234**
+
+Suurim murekoht on korduvad invoice_id väärtused: **5116** (~ 33% duplikaat ridu)
+
+- Käive enne duplikaate **4.37M**
+- Käive peale duplikaate **2.91M**
+
+Esimesena peaks parandama duplikaatsed müügid + välja selgitama põhjuse
+
+## 🤜🤛 Meeskonna töö:
+Meeskonna andmemaastiku koostamise: [link](https://docs.google.com/presentation/d/1KLkaYuwko2yy58YdiDL68FGD8HyQZnQIM5oZ-6emxQQ/)
+
