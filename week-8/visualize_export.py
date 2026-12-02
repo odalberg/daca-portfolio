@@ -290,7 +290,7 @@ def create_weekly_chart(df_weekly, highlight_week=None):
         line_shape="spline",
         mode="lines",
         name="Käive",
-        showlegend=True,
+        showlegend=False,
     )
 
     if highlight_week is not None:
@@ -301,6 +301,7 @@ def create_weekly_chart(df_weekly, highlight_week=None):
                 y=hl["revenue"],
                 mode="markers",
                 name="Raporti nädal",
+                showlegend=False,
                 marker=dict(color=CHART_COLORS[1], size=12),
                 hoverinfo="skip",
             )
@@ -313,7 +314,7 @@ def create_weekly_chart(df_weekly, highlight_week=None):
         plot_bgcolor="#ffffff",
         xaxis=dict(showgrid=False),
         yaxis=dict(gridcolor="#f0f1f3", gridwidth=1, rangemode="tozero"),
-        legend=dict(orientation="h", y=1.1, x=1, xanchor="right"),
+        showlegend=False,
     )
     return fig
 

@@ -61,7 +61,7 @@ section.main,
 [data-testid="stSidebar"] * { color: #1d2433 !important; }
 
 /* ── Main content area ── */
-.block-container { padding-top: 2rem; }
+.block-container { max-width: 1400px; margin: auto; padding-top: 2rem; }
 
 /* ── KPI metric cards: white card with shadow ── */
 [data-testid="stMetric"] {
@@ -81,6 +81,32 @@ section.main,
     box-shadow: 0 1px 4px rgba(0,0,0,.07);
     margin-bottom: 8px;
 }
+
+/* ── Inputs (date pickers, multiselect) ── */
+[data-baseweb="input"], [data-baseweb="input"] > div,
+[data-baseweb="select"] > div, [data-baseweb="base-input"],
+.stDateInput input, .stMultiSelect input {
+    background-color: #ffffff !important;
+    color: #1d2433 !important;
+    border-color: #e5e7eb !important;
+}
+[data-baseweb="tag"] { background-color: #2CC5B7 !important; }
+[data-baseweb="tag"] * { color: #ffffff !important; }
+[data-baseweb="popover"], [data-baseweb="popover"] * , [data-baseweb="calendar"], [data-baseweb="menu"] {
+    background-color: #ffffff !important;
+    color: #1d2433 !important;
+}
+
+/* ── Summary table (plain HTML) ── */
+.summary-table { width: 100%; border-collapse: collapse; background: #ffffff;
+    border-radius: 10px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.07); font-size: .95rem; }
+.summary-table th { background: #f5f6f8; color: #6b7280; font-weight: 600; text-align: left; padding: 10px 14px; }
+.summary-table td { color: #1d2433; padding: 10px 14px; border-top: 1px solid #f0f1f3; }
+.summary-table td.num, .summary-table th.num { text-align: right; }
+.summary-table tr:hover td { background: #f9fafb; }
+
+/* ── Captions ── */
+[data-testid="stCaptionContainer"], .stCaption { color: #6b7280 !important; }
 
 /* ── Subheaders and text ── */
 h1, h2, h3, .stSubheader { color: #1d2433 !important; }
@@ -266,37 +292,26 @@ if not trend_df.empty:
 # Summary table
 # ---------------------------------------------------------------------------
 st.subheader("Kokkuvõte asukohtade lõikes")
-st.dataframe(
-    summary_display.rename(
-        columns={
-            "tellimusi": "Tellimusi",
-            "käive": "Käive (EUR)",
-            "keskmine": "Keskmine (EUR)",
-        }
-    )
-    .style.set_properties(
-        **{
-            "background-color": "#ffffff",
-            "color": "#1d2433",
-        }
-    )
-    .set_table_styles(
-        [
-            {
-                "selector": "thead th",
-                "props": [
-                    ("background-color", "#f5f6f8"),
-                    ("color", "#6b7280"),
-                    ("font-weight", "600"),
-                ],
-            },
-            {
-                "selector": "tbody tr:hover td",
-                "props": [("background-color", "#f5f6f8")],
-            },
-        ]
-    ),
-    use_container_width=True,
+table_df = summary_display.rename(
+    columns={
+        "tellimusi": "Tellimusi",
+        "käive": "Käive (EUR)",
+        "keskmine": "Keskmine (EUR)",
+    }
 )
+rows = "".join(
+    f"<tr><td>{loc}</td>"
+    + "".join(f'<td class="num">{v:,}'.replace(",", " ") + "</td>" for v in r)
+    + "</tr>"
+    for loc, r in zip(table_df.index, table_df.itertuples(index=False))
+)
+head = "<th>Asukoht</th>" + "".join(
+    f'<th class="num">{c}</th>' for c in table_df.columns
+)
+st.markdown(
+    f'<table class="summary-table"><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table>',
+    unsafe_allow_html=True,
+)
+st.write("")
 
 st.caption(f"Andmed uuendatud: {date.today():%d.%m.%Y} | Allikas: Supabase")
