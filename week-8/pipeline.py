@@ -21,7 +21,7 @@ logging.basicConfig(
 def run_pipeline(week=None, output_dir=OUTPUT_DIR):
     """Nädalaraporti pipeline (E–P).
 
-    week:       mis tahes päev soovitud nädalast (date). None = eelmine nädal;
+    week:       mis tahes päev soovitud nädalast (date format: YYYY-MM-DD). None = eelmine nädal;
                 kui sellel andmeid pole, võetakse viimane täisnädal andmetes.
     output_dir: kuhu raport + index.html kirjutatakse (vaikimisi week-8/output).
                 Sama nädala raport kirjutatakse üle.

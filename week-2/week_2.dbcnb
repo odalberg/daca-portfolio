@@ -2,76 +2,79 @@ cells:
   - kind: 2
     languageId: sql
     value: |-
-      -- Toodete koguarv
+      -- Test koopia sales tabelist
+      CREATE TABLE sales_test AS SELECT * FROM sales;
+      ALTER TABLE sales_test ADD COLUMN IF NOT EXISTS id SERIAL;
+      SELECT COUNT(*) AS ridade_arv FROM sales_test;
+    metadata: {}
+  - kind: 2
+    languageId: sql
+    value: |
+      -- Leia duplikaadid — millised tellimused (arved) korduvad?
+      SELECT invoice_id, COUNT(*) AS koopiate_arv
+      FROM sales_test
+      GROUP BY invoice_id
+      HAVING COUNT(*) > 1
+      ORDER BY koopiate_arv DESC;
+    metadata: {}
+  - kind: 2
+    languageId: sql
+    value: |-
+      -- Loe kokku duplikaatsete ridade arv:
       SELECT
-         COUNT(*) AS toodete_arv
-      FROM
-         products;
+          COUNT(*) AS duplikaadid,
+          ROUND(SUM(total_price)::numeric, 2) AS rahaline_vaartus_€
+          --SUM(quantity) AS duplikaatide_toodete_arv
+      FROM sales_test
+      WHERE id NOT IN (
+          SELECT MIN(id)
+          FROM sales_test
+          GROUP BY invoice_id
+      );
     metadata: {}
   - kind: 2
     languageId: sql
     value: |-
-      -- Hinnavahemikud
+      -- Leia NULL väärtused olulistes väljades:
       SELECT
-        category,
-        COUNT(*) as toodete_arv,
-        MIN(retail_price) as min_hind,
-        MAX(retail_price) as max_hind,
-        ROUND(AVG(retail_price), 2) as keskmine_hind
-      FROM
-        products
-      GROUP BY
-        category
-      ORDER BY
-        max_hind desc;
+          COUNT(*) FILTER (WHERE customer_id IS NULL) AS null_customer_id,
+          COUNT(*) FILTER (WHERE sale_date IS NULL) AS null_sale_date,
+          COUNT(*) FILTER (WHERE total_price IS NULL) AS null_total_price
+      FROM sales_test;
     metadata: {}
   - kind: 2
     languageId: sql
     value: |-
-      -- Keskmine bruto kasumimarginaal tootekategooria kaupa
+      -- Kontrolli kuupäevade formaati — kas on tuleviku kuupäevi?
+      SELECT COUNT(*) AS tuleviku_kuupaevad
+      FROM sales_test
+      WHERE sale_date > CURRENT_DATE
+         OR sale_date < DATE '2020-01-01';   -- UrbanStyle.ltd asutati 2020
+    metadata: {}
+  - kind: 2
+    languageId: sql
+    value: >-
       SELECT 
-          category AS tootegrupp,
-          ROUND(AVG(cost_price), 2) AS keskmine_ostuhind,
-          ROUND(AVG(retail_price), 2) AS keskmine_müügihind,
-          -- Keskmine brutomarginaal protsentides (%)
-          ROUND (AVG((retail_price - cost_price) / retail_price * 100)::numeric)
-          AS keskmine_marginaal_protsent
-      FROM products
-      WHERE retail_price > 0
-      GROUP BY category
-      ORDER BY keskmine_marginaal_protsent DESC;
-    metadata: {}
-  - kind: 2
-    languageId: sql
-    value: |-
-      -- Kas on puuduvaid andmeid?
-      SELECT *
-      FROM products p
-      WHERE NOT (p IS NOT NULL) OR to_jsonb(p)::text LIKE '%""%';
-    metadata: {}
-  - kind: 2
-    languageId: sql
-    value: |-
-      -- Kas on duplikaate?
-      SELECT 
-          COUNT(*) AS tooteid_kokku,
-          COUNT(DISTINCT product_name) AS unikaalseid_kirjeldusi,
-          COUNT(*) - COUNT(DISTINCT product_name) AS duplikaatide_arv
-      FROM products;
-    metadata: {}
-  - kind: 2
-    languageId: sql
-    value: |-
-      -- Mis read on duplikaadid?
-      SELECT product_id, product_name, category, retail_price
-      FROM products
-      WHERE product_name IN (
-          SELECT product_name
-          FROM products
-          GROUP BY product_name
-          HAVING COUNT(*) > 1
-      )
-      ORDER BY product_name, product_id;
+          -- 1. State BEFORE cleaning (entire table)
+          COUNT(*) AS ridade_arv,
+          ROUND(SUM(total_price)::numeric, 2) AS kaive_€,
+          
+          -- 2. Duplicate rows to be removed
+          COUNT(*) FILTER (
+              WHERE id NOT IN (SELECT MIN(id) FROM sales_test GROUP BY invoice_id)
+          ) AS duplikaadid,
+          ROUND(SUM(total_price) FILTER (
+              WHERE id NOT IN (SELECT MIN(id) FROM sales_test GROUP BY invoice_id)
+          )::numeric, 2) AS duplikaatid_€,
+          
+          -- 3. Expected state AFTER cleaning
+          COUNT(*) FILTER (
+              WHERE id IN (SELECT MIN(id) FROM sales_test GROUP BY invoice_id)
+          ) AS korrektsed_read,
+          ROUND(SUM(total_price) FILTER (
+              WHERE id IN (SELECT MIN(id) FROM sales_test GROUP BY invoice_id)
+          )::numeric, 2) AS korrektne_kaive_eur
+      FROM sales_test;
     metadata: {}
 metadata:
   conn:
@@ -79,4 +82,3 @@ metadata:
     name: postgres
   database: postgres
   schema: public
-  saveOutput: false
