@@ -82,6 +82,48 @@ section.main,
     margin-bottom: 8px;
 }
 
+/* ── Sidebar open/close (<< / >>) and header icons visible on white ── */
+[data-testid="stSidebarCollapseButton"] button,
+[data-testid="stExpandSidebarButton"],
+[data-testid="collapsedControl"] button,
+[data-testid="stHeader"] button,
+[data-testid="stToolbar"] button {
+    color: #1d2433 !important;
+}
+[data-testid="stSidebarCollapseButton"] svg,
+[data-testid="stExpandSidebarButton"] svg,
+[data-testid="collapsedControl"] svg,
+[data-testid="stHeader"] svg,
+[data-testid="stToolbar"] svg {
+    color: #1d2433 !important;
+    fill: #1d2433 !important;
+}
+
+/* ── Sidebar inputs: white boxes, every inner layer ── */
+[data-testid="stSidebar"] [data-baseweb="input"],
+[data-testid="stSidebar"] [data-baseweb="input"] *,
+[data-testid="stSidebar"] [data-baseweb="select"] > div,
+[data-testid="stSidebar"] input {
+    background-color: #ffffff !important;
+    color: #1d2433 !important;
+    -webkit-text-fill-color: #1d2433 !important;
+}
+[data-testid="stSidebar"] [data-baseweb="input"],
+[data-testid="stSidebar"] [data-baseweb="select"] > div {
+    border: 1px solid #e5e7eb !important;
+    border-radius: 10px !important;
+}
+[data-testid="stSidebar"] [data-baseweb="tag"],
+span[data-baseweb="tag"] {
+    background-color: #2CC5B7 !important;
+}
+[data-testid="stSidebar"] [data-baseweb="tag"] *,
+span[data-baseweb="tag"] * {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    background-color: transparent !important;
+}
+
 /* ── Inputs (date pickers, multiselect) ── */
 [data-baseweb="input"], [data-baseweb="input"] > div,
 [data-baseweb="select"] > div, [data-baseweb="base-input"],

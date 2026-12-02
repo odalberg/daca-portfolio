@@ -237,27 +237,40 @@ def chart_daily_by_location(week_df, week_start):
 
 
 def chart_location_totals(summary):
-    """Nädala käive asukohtade kaupa (tulpdiagramm)."""
-    fig = px.bar(
-        summary.reset_index(),
-        x="store_location",
-        y="käive",
-        color="store_location",
-        text_auto=",.0f",
-        color_discrete_sequence=CHART_COLORS,
-        category_orders={"store_location": LOCATIONS},
-        title="Nädala käive asukohtade kaupa",
-        labels={"store_location": "Asukoht", "käive": "Käive (EUR)"},
-        template="simple_white",
+    """Nädala käive asukohtade kaupa (sõõrikdiagramm, värvid samad mis joongraafikul)."""
+    data = summary.reindex([l for l in LOCATIONS if l in summary.index])
+    colors = [CHART_COLORS[LOCATIONS.index(l) % len(CHART_COLORS)] for l in data.index]
+    total = data["käive"].sum()
+    fig = go.Figure(
+        go.Pie(
+            labels=data.index,
+            values=data["käive"],
+            hole=0.62,
+            sort=False,
+            marker=dict(colors=colors, line=dict(color="#ffffff", width=2)),
+            textinfo="percent",
+            textfont=dict(size=12, color="#ffffff"),
+            hovertemplate="%{label}: %{value:,.0f} € (%{percent})<extra></extra>",
+        )
     )
-    fig.update_traces(marker_line_width=0, textfont_size=12)
     fig.update_layout(
-        showlegend=False,
-        yaxis_tickformat=",.0f",
+        title="Nädala käive asukohtade kaupa",
+        template="simple_white",
         paper_bgcolor="#ffffff",
-        plot_bgcolor="#ffffff",
-        xaxis=dict(showgrid=False),
-        yaxis=dict(gridcolor="#f0f1f3", gridwidth=1),
+        separators=", ",
+        legend=dict(orientation="v", x=1.0, y=0.5, font=dict(size=12)),
+        annotations=[
+            dict(
+                text=f"<b>{total:,.0f} €</b><br><span style='font-size:11px;color:#6b7280'>kokku</span>".replace(
+                    ",", " "
+                ),
+                x=0.5,
+                y=0.5,
+                showarrow=False,
+                font=dict(size=18, color="#1d2433"),
+            )
+        ],
+        margin=dict(t=60, b=20, l=20, r=20),
     )
     return fig
 
@@ -313,7 +326,14 @@ def create_weekly_chart(df_weekly, highlight_week=None):
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
         xaxis=dict(showgrid=False),
-        yaxis=dict(gridcolor="#f0f1f3", gridwidth=1, rangemode="tozero"),
+        # Explicit range: always start at 0, 10% headroom above the max
+        yaxis=dict(
+            gridcolor="#f0f1f3",
+            gridwidth=1,
+            rangemode="tozero",
+            range=[0, float(df_weekly["revenue"].max()) * 1.1],
+            autorange=False,
+        ),
         showlegend=False,
     )
     return fig
