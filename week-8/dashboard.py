@@ -38,11 +38,10 @@ TREND_WEEKS = 12  # nädalat trendi graafikul
 st.set_page_config(
     page_title="Urbanstyle müügikäive",
     page_icon="🛍️",
-    layout="wide",
+    layout="centered",
 )
 
 st.title("🛍️ Urbanstyle müügikäive")
-st.caption("Päevane käive asukohtade lõikes — andmed otse Supabase'ist")
 
 
 # ---------------------------------------------------------------------------
@@ -182,8 +181,8 @@ kpis = calculate_kpis(df)
 
 k1, k2, k3, k4 = st.columns(4)
 k1.metric("Kokku käive", f"{kpis['total_revenue']:,.0f} EUR")
-k2.metric("Tellimusi", f"{kpis['total_orders']:,}")
-k3.metric("Keskmine tellimus", f"{kpis['avg_order_value']:,.2f} EUR")
+k2.metric("Oste", f"{kpis['total_orders']:,}")
+k3.metric("Keskmine ost", f"{kpis['avg_order_value']:,.2f} EUR")
 k4.metric("Unikaalseid kliente", f"{kpis['unique_customers']:,}")
 
 st.divider()
@@ -223,7 +222,7 @@ st.subheader("Kokkuvõte asukohtade lõikes")
 st.dataframe(
     summary_display.rename(
         columns={
-            "tellimusi": "Tellimusi",
+            "oste": "Oste",
             "käive": "Käive (EUR)",
             "keskmine": "Keskmine (EUR)",
         }
@@ -231,4 +230,4 @@ st.dataframe(
     use_container_width=True,
 )
 
-st.caption(f"Andmed uuendatud: {date.today():%d.%m.%Y} | Allikas: Supabase")
+st.caption(f"Andmed uuendatud: {date.today():%d.%m.%Y}")
