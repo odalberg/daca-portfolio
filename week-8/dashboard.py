@@ -16,12 +16,24 @@ import streamlit as st
 from datetime import date, timedelta
 
 from data_fetcher import fetch_table_data
-from transform import add_store_location, calculate_kpis, clean_data, merge_datasets
+from transform import (
+    add_store_location,
+    calculate_kpis,
+    calculate_weekly_aggregates,
+    clean_data,
+    merge_datasets,
+)
+from visualize_export import (
+    chart_daily_by_location,
+    chart_location_totals,
+    create_weekly_chart,
+)
 
 # ---------------------------------------------------------------------------
 # Config
 # ---------------------------------------------------------------------------
 LOCATIONS = ["Tallinn", "Tartu", "Pärnu", "Online"]
+TREND_WEEKS = 12  # nädalat trendi graafikul
 
 st.set_page_config(
     page_title="Urbanstyle müügikäive",
@@ -106,6 +118,30 @@ def load_data(start: date, end: date):
 
 df = load_data(start_date, end_date)
 
+
+# ---------------------------------------------------------------------------
+# Trend data — TREND_WEEKS of history for the weekly trend chart.
+# Fetched separately so the main query stays fast.
+# ---------------------------------------------------------------------------
+@st.cache_data(ttl=600, show_spinner="Laen trendi andmeid…")
+def load_trend_data(start: date, end: date):
+    trend_start = start - timedelta(weeks=TREND_WEEKS - 1)
+    raw_sales = fetch_table_data(
+        "sales",
+        start_date=trend_start.isoformat(),
+        end_date=(end + timedelta(days=1)).isoformat(),
+    )
+    sales = clean_data(raw_sales)
+    if sales.empty:
+        return pd.DataFrame()
+    sales = sales[sales["sale_date"] < pd.Timestamp(end + timedelta(days=1))]
+    customers = clean_data(fetch_table_data("customers"))
+    df_trend = add_store_location(merge_datasets(sales, customers), LOCATIONS)
+    if not df_trend.empty:
+        df_trend["day"] = df_trend["sale_date"].dt.normalize()
+    return df_trend
+
+
 if df.empty:
     st.warning("Valitud perioodil andmed puuduvad.")
     st.stop()
@@ -135,7 +171,8 @@ summary = (
     .sort_values("käive", ascending=False)
 )
 summary["keskmine"] = summary["käive"] / summary["tellimusi"]
-summary = summary.round(0).astype(int)
+# Keep float summary for charts; round only for the display table later
+summary_display = summary.round(0).astype(int)
 
 
 # ---------------------------------------------------------------------------
@@ -153,38 +190,38 @@ st.divider()
 
 
 # ---------------------------------------------------------------------------
-# Line chart — daily revenue per location
+# Chart 1 — daily revenue per location (Estonian day labels, matches HTML report)
 # ---------------------------------------------------------------------------
-fig = px.line(
-    daily,
-    x="day",
-    y="käive",
-    color="store_location",
-    markers=True,
-    category_orders={"store_location": LOCATIONS},
-    title=f"Päevane käive asukohtade lõikes ({start_date:%d.%m.%Y} – {end_date:%d.%m.%Y})",
-    labels={
-        "day": "Kuupäev",
-        "käive": "Käive (EUR)",
-        "store_location": "Asukoht",
-    },
+st.plotly_chart(
+    chart_daily_by_location(df, start_date),
+    use_container_width=True,
 )
-fig.update_layout(
-    hovermode="x unified",
-    yaxis_tickformat=",.0f",
-    legend_title_text="Asukoht",
+
+# ---------------------------------------------------------------------------
+# Chart 2 — weekly revenue by location (bar, matches HTML report)
+# ---------------------------------------------------------------------------
+st.plotly_chart(
+    chart_location_totals(summary),
+    use_container_width=True,
 )
-fig.update_traces(hovertemplate="%{y:,.0f} EUR")
 
-st.plotly_chart(fig, use_container_width=True)
-
+# ---------------------------------------------------------------------------
+# Chart 3 — 12-week trend (matches HTML report)
+# ---------------------------------------------------------------------------
+trend_df = load_trend_data(start_date, end_date)
+if not trend_df.empty:
+    weekly = calculate_weekly_aggregates(trend_df)
+    st.plotly_chart(
+        create_weekly_chart(weekly, highlight_week=end_date),
+        use_container_width=True,
+    )
 
 # ---------------------------------------------------------------------------
 # Summary table
 # ---------------------------------------------------------------------------
 st.subheader("Kokkuvõte asukohtade lõikes")
 st.dataframe(
-    summary.rename(
+    summary_display.rename(
         columns={
             "tellimusi": "Tellimusi",
             "käive": "Käive (EUR)",
