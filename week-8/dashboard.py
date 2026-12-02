@@ -44,8 +44,24 @@ st.set_page_config(
 st.markdown(
     """
 <style>
-/* ── Page width cap matching the HTML report ── */
-.block-container { max-width: 1100px; margin: auto; padding-top: 2rem; }
+/* ── Force white everywhere ── */
+.stApp,
+[data-testid="stAppViewContainer"],
+[data-testid="stHeader"],
+section.main,
+.main {
+    background-color: #ffffff !important;
+}
+
+/* ── Sidebar ── */
+[data-testid="stSidebar"],
+[data-testid="stSidebar"] > div:first-child {
+    background-color: #f5f6f8 !important;
+}
+[data-testid="stSidebar"] * { color: #1d2433 !important; }
+
+/* ── Main content area ── */
+.block-container { padding-top: 2rem; }
 
 /* ── KPI metric cards: white card with shadow ── */
 [data-testid="stMetric"] {
@@ -54,8 +70,8 @@ st.markdown(
     padding: 18px 20px;
     box-shadow: 0 1px 4px rgba(0,0,0,.07);
 }
-[data-testid="stMetricLabel"] { color: #6b7280; font-size: .9rem; }
-[data-testid="stMetricValue"] { color: #1d2433; font-weight: 600; }
+[data-testid="stMetricLabel"] { color: #6b7280 !important; font-size: .9rem; }
+[data-testid="stMetricValue"] { color: #1d2433 !important; font-weight: 600; }
 
 /* ── Chart container: white card ── */
 [data-testid="stPlotlyChart"] {
@@ -65,6 +81,9 @@ st.markdown(
     box-shadow: 0 1px 4px rgba(0,0,0,.07);
     margin-bottom: 8px;
 }
+
+/* ── Subheaders and text ── */
+h1, h2, h3, .stSubheader { color: #1d2433 !important; }
 </style>
 """,
     unsafe_allow_html=True,

@@ -211,12 +211,28 @@ def chart_daily_by_location(week_df, week_start):
     fig.update_layout(
         hovermode="x unified",
         yaxis_tickformat=",.0f",
-        legend_title_text="Asukoht",
+        showlegend=False,
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
         xaxis=dict(showgrid=False),
         yaxis=dict(gridcolor="#f0f1f3", gridwidth=1),
+        margin=dict(r=70),
     )
+    # End-of-line labels instead of a separate legend box
+    for i, trace in enumerate(fig.data):
+        if len(trace.x) > 0 and len(trace.y) > 0:
+            fig.add_annotation(
+                x=trace.x[-1],
+                y=trace.y[-1],
+                text=trace.name,
+                showarrow=False,
+                xanchor="left",
+                xshift=8,
+                font=dict(
+                    color=CHART_COLORS[i % len(CHART_COLORS)],
+                    size=11,
+                ),
+            )
     return fig
 
 
@@ -296,7 +312,7 @@ def create_weekly_chart(df_weekly, highlight_week=None):
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
         xaxis=dict(showgrid=False),
-        yaxis=dict(gridcolor="#f0f1f3", gridwidth=1),
+        yaxis=dict(gridcolor="#f0f1f3", gridwidth=1, rangemode="tozero"),
         legend=dict(orientation="h", y=1.1, x=1, xanchor="right"),
     )
     return fig
