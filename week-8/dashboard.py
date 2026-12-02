@@ -23,6 +23,13 @@ from transform import (
     clean_data,
     merge_datasets,
 )
+import importlib
+import visualize_export
+
+# Streamlit Cloud keeps imported modules in memory between reruns. After a
+# git pull it can rerun the new dashboard.py with the OLD visualize_export
+# still loaded (-> "unexpected keyword argument"). Reload it every run.
+importlib.reload(visualize_export)
 from visualize_export import (
     chart_daily_by_location,
     chart_location_totals,
