@@ -275,66 +275,125 @@ def chart_location_totals(summary):
     return fig
 
 
-def create_weekly_chart(df_weekly, highlight_week=None):
+def create_weekly_chart(df_weekly, highlight_week=None, df_prev=None):
     """Joondiagramm nädalasest käibest (calculate_weekly_aggregates väljund).
 
     df_weekly veerud: week (nädala lõpp, P), revenue, orders, avg_order_value.
-    highlight_week: nädala pühapäev (date), mis märgitakse punasega (raporti nädal).
+    highlight_week: nädala pühapäev (date) – raporti nädal (suurem punkt).
+    df_prev: valikuline, sama periood eelmisel aastal (nädalad -52 nädalat).
+             Joonistatakse sel aastal vastava nädala kohale (week + 364 päeva).
+    Stiil: sujuvad jooned + punktid + poolläbipaistev täide, legend üleval paremal.
     """
     if df_weekly is None or df_weekly.empty:
         raise ValueError("create_weekly_chart: nädalaandmed on tühjad")
 
-    fig = px.line(
-        df_weekly,
-        x="week",
-        y="revenue",
-        hover_data={"orders": True, "avg_order_value": ":.2f"},
-        title=f"Nädalane käive (viimased {len(df_weekly)} nädalat)",
-        labels={
-            "week": "Nädal (lõpp, P)",
-            "revenue": "Käive (EUR)",
-            "orders": "Tellimusi",
-            "avg_order_value": "Keskmine tellimus (EUR)",
-        },
-        template="simple_white",
-    )
-    fig.update_traces(
-        line=dict(color=CHART_COLORS[0], width=2.5),
-        line_shape="spline",
-        mode="lines",
-        name="Käive",
-        showlegend=False,
-    )
+    NAVY, SKY = "#2D3E9E", "#4FC3E8"
+    cur = df_weekly.reset_index(drop=True)
+    n = len(cur)
+    fig = go.Figure()
 
-    if highlight_week is not None:
-        hl = df_weekly[df_weekly["week"].dt.date == highlight_week]
-        if not hl.empty:
-            fig.add_scatter(
-                x=hl["week"],
-                y=hl["revenue"],
-                mode="markers",
-                name="Raporti nädal",
-                showlegend=False,
-                marker=dict(color=CHART_COLORS[1], size=12),
-                hoverinfo="skip",
+    # Eelmine aasta – nihutatakse 52 nädalat edasi, et kattuks sama nädalaga
+    ymax = float(cur["revenue"].max())
+    if df_prev is not None and not df_prev.empty:
+        prev = df_prev.copy()
+        prev["x"] = prev["week"] + pd.Timedelta(weeks=52)
+        prev = prev[prev["x"].isin(cur["week"])].reset_index(drop=True)
+    if df_prev is not None and not df_prev.empty and not prev.empty:
+        x_prev = prev["x"]
+        ymax = max(ymax, float(prev["revenue"].max()))
+        fig.add_trace(
+            go.Scatter(
+                x=x_prev,
+                y=prev["revenue"],
+                name="Eelmine aasta",
+                mode="lines+markers",
+                line=dict(color=SKY, width=2, shape="spline", smoothing=1.0),
+                marker=dict(size=6, color=SKY),
+                fill="tozeroy",
+                fillgradient=dict(
+                    type="vertical",
+                    colorscale=[
+                        [0, "rgba(79,195,232,0.0)"],
+                        [1, "rgba(79,195,232,0.35)"],
+                    ],
+                ),
+                customdata=prev["week"].dt.strftime("%d.%m.%y"),
+                hovertemplate="Nädal %{customdata}<br>Käive %{y:,.0f} EUR<extra>Eelmine aasta</extra>",
             )
+        )
+
+    sizes = [7] * n
+    if highlight_week is not None:
+        idx = cur.index[cur["week"].dt.date == highlight_week].tolist()
+        for i in idx:
+            sizes[i] = 12
+    fig.add_trace(
+        go.Scatter(
+            x=cur["week"],
+            y=cur["revenue"],
+            name="See aasta",
+            mode="lines+markers",
+            line=dict(color=NAVY, width=2.5, shape="spline", smoothing=1.0),
+            marker=dict(size=sizes, color=NAVY),
+            cliponaxis=False,
+            fill="tozeroy",
+            fillgradient=dict(
+                type="vertical",
+                colorscale=[[0, "rgba(45,62,158,0.0)"], [1, "rgba(45,62,158,0.18)"]],
+            ),
+            customdata=cur[["orders", "avg_order_value"]].values,
+            hovertemplate=(
+                "Nädal %{x|%d.%m.%y}<br>Käive %{y:,.0f} EUR<br>"
+                "Tellimusi %{customdata[0]}<br>Keskmine %{customdata[1]:,.2f} EUR<extra></extra>"
+            ),
+        )
+    )
 
     fig.update_layout(
-        yaxis_tickformat=",.0f",
-        xaxis_tickformat="%d.%m.%y",
+        title=dict(
+            text=(
+                "<b>Nädalane käive</b><br><span style='font-size:13px;color:#8a909c'>"
+                "Viimased %d nädalat vs sama periood eelmisel aastal</span>" % n
+            ),
+            x=0.02,
+            y=0.95,
+            font=dict(size=17, color="#1d2433"),
+        ),
+        legend=dict(
+            orientation="h",
+            x=1,
+            xanchor="right",
+            y=1.12,
+            yanchor="bottom",
+            font=dict(size=12, color="#6b7280"),
+            itemsizing="constant",
+            traceorder="reversed",
+        ),
         separators=", ",
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
-        xaxis=dict(showgrid=False),
-        # Explicit range: always start at 0, 10% headroom above the max
+        margin=dict(l=50, r=20, t=90, b=40),
+        hovermode="x unified",
+        xaxis=dict(
+            showgrid=False,
+            showline=False,
+            tickformat="%d.%m",
+            ticks="",
+            tickfont=dict(color="#8a909c", size=11),
+            title=None,
+        ),
         yaxis=dict(
             gridcolor="#f0f1f3",
-            gridwidth=1,
+            zeroline=False,
+            showline=False,
+            ticks="",
+            tickformat=",.0f",
+            tickfont=dict(color="#8a909c", size=11),
+            title=None,
             rangemode="tozero",
-            range=[0, float(df_weekly["revenue"].max()) * 1.1],
+            range=[0, ymax * 1.1],
             autorange=False,
         ),
-        showlegend=False,
     )
     return fig
 

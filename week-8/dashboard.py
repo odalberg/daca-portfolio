@@ -35,6 +35,20 @@ from visualize_export import (
 LOCATIONS = ["Tallinn", "Tartu", "Pärnu", "Online"]
 TREND_WEEKS = 12  # nädalat trendi graafikul
 
+# Force light theme in code (works even when the viewer's browser/OS is in
+# dark mode and no .streamlit/config.toml is picked up by Streamlit Cloud).
+for _k, _v in {
+    "theme.base": "light",
+    "theme.primaryColor": "#2CC5B7",
+    "theme.backgroundColor": "#ffffff",
+    "theme.secondaryBackgroundColor": "#f5f6f8",
+    "theme.textColor": "#1d2433",
+}.items():
+    try:
+        st._config.set_option(_k, _v)
+    except Exception:
+        pass
+
 st.set_page_config(
     page_title="Urbanstyle müügikäive",
     page_icon="🛍️",
@@ -152,6 +166,32 @@ span[data-baseweb="tag"] * {
 
 /* ── Subheaders and text ── */
 h1, h2, h3, .stSubheader { color: #1d2433 !important; }
+/* Newer Streamlit (1.5x+) no longer uses BaseWeb: target stable test-ids */
+[data-testid="stSidebar"] [data-testid="stDateInputField"],
+[data-testid="stSidebar"] [data-testid="stDateInputField"] *,
+[data-testid="stSidebar"] [data-testid="stMultiSelect"] [role="group"],
+[data-testid="stSidebar"] [data-testid="stMultiSelect"] input,
+[data-testid="stSidebar"] [data-testid="stTextInput"] input,
+[data-testid="stSidebar"] [data-testid="stSelectbox"] [role="group"] {
+    background-color: #ffffff !important;
+    color: #1d2433 !important;
+    -webkit-text-fill-color: #1d2433 !important;
+}
+[data-testid="stSidebar"] [data-testid="stDateInputField"],
+[data-testid="stSidebar"] [data-testid="stMultiSelect"] [role="group"] {
+    border: 1px solid #e5e7eb !important;
+    border-radius: 10px !important;
+}
+[data-testid="stMultiSelect"] [data-tag] {
+    background-color: #2CC5B7 !important;
+}
+[data-testid="stMultiSelect"] [data-tag] *,
+[data-testid="stMultiSelect"] [data-tag] svg {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    fill: #ffffff !important;
+    background-color: transparent !important;
+}
 </style>
 """,
     unsafe_allow_html=True,
@@ -323,9 +363,18 @@ with col_bar:
 # ---------------------------------------------------------------------------
 trend_df = load_trend_data(start_date, end_date)
 if not trend_df.empty:
-    weekly = calculate_weekly_aggregates(trend_df)
+    weekly = calculate_weekly_aggregates(trend_df).tail(TREND_WEEKS)
+    # Sama periood eelmisel aastal: -52 nädalat (364 päeva), et nädalad
+    # algaksid ikka esmaspäeval ja lõpeksid pühapäeval.
+    ly_shift = timedelta(weeks=52)
+    trend_ly = load_trend_data(start_date - ly_shift, end_date - ly_shift)
+    weekly_prev = (
+        calculate_weekly_aggregates(trend_ly).tail(TREND_WEEKS)
+        if not trend_ly.empty
+        else None
+    )
     st.plotly_chart(
-        create_weekly_chart(weekly, highlight_week=end_date),
+        create_weekly_chart(weekly, highlight_week=end_date, df_prev=weekly_prev),
         use_container_width=True,
         theme=None,
     )
