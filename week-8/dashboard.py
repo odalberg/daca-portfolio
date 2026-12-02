@@ -254,6 +254,28 @@ st.dataframe(
             "käive": "Käive (EUR)",
             "keskmine": "Keskmine (EUR)",
         }
+    )
+    .style.set_properties(
+        **{
+            "background-color": "#ffffff",
+            "color": "#1d2433",
+        }
+    )
+    .set_table_styles(
+        [
+            {
+                "selector": "thead th",
+                "props": [
+                    ("background-color", "#f5f6f8"),
+                    ("color", "#6b7280"),
+                    ("font-weight", "600"),
+                ],
+            },
+            {
+                "selector": "tbody tr:hover td",
+                "props": [("background-color", "#f5f6f8")],
+            },
+        ]
     ),
     use_container_width=True,
 )
