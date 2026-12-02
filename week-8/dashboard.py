@@ -38,10 +38,40 @@ TREND_WEEKS = 12  # nädalat trendi graafikul
 st.set_page_config(
     page_title="Urbanstyle müügikäive",
     page_icon="🛍️",
-    layout="centered",
+    layout="wide",
+)
+
+st.markdown(
+    """
+<style>
+/* ── Page width cap matching the HTML report ── */
+.block-container { max-width: 1100px; margin: auto; padding-top: 2rem; }
+
+/* ── KPI metric cards: white card with shadow ── */
+[data-testid="stMetric"] {
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 18px 20px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.07);
+}
+[data-testid="stMetricLabel"] { color: #6b7280; font-size: .9rem; }
+[data-testid="stMetricValue"] { color: #1d2433; font-weight: 600; }
+
+/* ── Chart container: white card ── */
+[data-testid="stPlotlyChart"] {
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 8px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.07);
+    margin-bottom: 8px;
+}
+</style>
+""",
+    unsafe_allow_html=True,
 )
 
 st.title("🛍️ Urbanstyle müügikäive")
+st.caption("Päevane käive asukohtade lõikes — andmed otse Supabase'ist")
 
 
 # ---------------------------------------------------------------------------
@@ -181,28 +211,25 @@ kpis = calculate_kpis(df)
 
 k1, k2, k3, k4 = st.columns(4)
 k1.metric("Kokku käive", f"{kpis['total_revenue']:,.0f} EUR")
-k2.metric("Oste", f"{kpis['total_orders']:,}")
-k3.metric("Keskmine ost", f"{kpis['avg_order_value']:,.2f} EUR")
+k2.metric("Tellimusi", f"{kpis['total_orders']:,}")
+k3.metric("Keskmine tellimus", f"{kpis['avg_order_value']:,.2f} EUR")
 k4.metric("Unikaalseid kliente", f"{kpis['unique_customers']:,}")
 
 st.divider()
 
 
 # ---------------------------------------------------------------------------
-# Chart 1 — daily revenue per location (Estonian day labels, matches HTML report)
+# Charts 1 + 2 — daily line (left) and location bar (right), side by side
 # ---------------------------------------------------------------------------
-st.plotly_chart(
-    chart_daily_by_location(df, start_date),
-    use_container_width=True,
-)
-
-# ---------------------------------------------------------------------------
-# Chart 2 — weekly revenue by location (bar, matches HTML report)
-# ---------------------------------------------------------------------------
-st.plotly_chart(
-    chart_location_totals(summary),
-    use_container_width=True,
-)
+col_line, col_bar = st.columns([2, 1])
+with col_line:
+    st.plotly_chart(
+        chart_daily_by_location(df, start_date), use_container_width=True, theme=None
+    )
+with col_bar:
+    st.plotly_chart(
+        chart_location_totals(summary), use_container_width=True, theme=None
+    )
 
 # ---------------------------------------------------------------------------
 # Chart 3 — 12-week trend (matches HTML report)
@@ -213,6 +240,7 @@ if not trend_df.empty:
     st.plotly_chart(
         create_weekly_chart(weekly, highlight_week=end_date),
         use_container_width=True,
+        theme=None,
     )
 
 # ---------------------------------------------------------------------------
@@ -222,7 +250,7 @@ st.subheader("Kokkuvõte asukohtade lõikes")
 st.dataframe(
     summary_display.rename(
         columns={
-            "oste": "Oste",
+            "tellimusi": "Tellimusi",
             "käive": "Käive (EUR)",
             "keskmine": "Keskmine (EUR)",
         }
@@ -230,4 +258,4 @@ st.dataframe(
     use_container_width=True,
 )
 
-st.caption(f"Andmed uuendatud: {date.today():%d.%m.%Y}")
+st.caption(f"Andmed uuendatud: {date.today():%d.%m.%Y} | Allikas: Supabase")

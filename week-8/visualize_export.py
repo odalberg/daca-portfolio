@@ -53,6 +53,9 @@ HTML_SUBDIR = "html"  # output/html/ – nädalaraportid (index.html jääb outp
 CSV_SUBDIR = "csv"  # output/csv/  – toorandmed (gitignore'd)
 WEEKDAYS_ET = ["E", "T", "K", "N", "R", "L", "P"]
 
+# Colour palette — inspired by clean modern dashboards (teal, coral, amber, lavender)
+CHART_COLORS = ["#2CC5B7", "#E8585A", "#FFBE0B", "#9B8FEA"]
+
 
 # ---------------------------------------------------------------------------
 # Abifunktsioonid
@@ -193,13 +196,27 @@ def chart_daily_by_location(week_df, week_start):
         x="päev",
         y="käive",
         color="store_location",
-        markers=True,
         category_orders={"store_location": LOCATIONS},
+        color_discrete_sequence=CHART_COLORS,
         title="Päevane käive asukohtade lõikes",
         labels={"päev": "Päev", "käive": "Käive (EUR)", "store_location": "Asukoht"},
+        template="simple_white",
     )
-    fig.update_traces(hovertemplate="%{y:,.2f} €")
-    fig.update_layout(hovermode="x unified", yaxis_tickformat=",.0f")
+    fig.update_traces(
+        line=dict(width=2.5),
+        line_shape="spline",
+        mode="lines",
+        hovertemplate="%{y:,.2f} €",
+    )
+    fig.update_layout(
+        hovermode="x unified",
+        yaxis_tickformat=",.0f",
+        legend_title_text="Asukoht",
+        paper_bgcolor="#ffffff",
+        plot_bgcolor="#ffffff",
+        xaxis=dict(showgrid=False),
+        yaxis=dict(gridcolor="#f0f1f3", gridwidth=1),
+    )
     return fig
 
 
@@ -211,11 +228,21 @@ def chart_location_totals(summary):
         y="käive",
         color="store_location",
         text_auto=",.0f",
+        color_discrete_sequence=CHART_COLORS,
         category_orders={"store_location": LOCATIONS},
         title="Nädala käive asukohtade kaupa",
         labels={"store_location": "Asukoht", "käive": "Käive (EUR)"},
+        template="simple_white",
     )
-    fig.update_layout(showlegend=False, yaxis_tickformat=",.0f")
+    fig.update_traces(marker_line_width=0, textfont_size=12)
+    fig.update_layout(
+        showlegend=False,
+        yaxis_tickformat=",.0f",
+        paper_bgcolor="#ffffff",
+        plot_bgcolor="#ffffff",
+        xaxis=dict(showgrid=False),
+        yaxis=dict(gridcolor="#f0f1f3", gridwidth=1),
+    )
     return fig
 
 
@@ -232,7 +259,6 @@ def create_weekly_chart(df_weekly, highlight_week=None):
         df_weekly,
         x="week",
         y="revenue",
-        markers=True,
         hover_data={"orders": True, "avg_order_value": ":.2f"},
         title=f"Nädalane käive (viimased {len(df_weekly)} nädalat)",
         labels={
@@ -241,8 +267,15 @@ def create_weekly_chart(df_weekly, highlight_week=None):
             "orders": "Tellimusi",
             "avg_order_value": "Keskmine tellimus (EUR)",
         },
+        template="simple_white",
     )
-    fig.update_traces(line_color="#1d3557", name="Käive", showlegend=True)
+    fig.update_traces(
+        line=dict(color=CHART_COLORS[0], width=2.5),
+        line_shape="spline",
+        mode="lines",
+        name="Käive",
+        showlegend=True,
+    )
 
     if highlight_week is not None:
         hl = df_weekly[df_weekly["week"].dt.date == highlight_week]
@@ -252,14 +285,18 @@ def create_weekly_chart(df_weekly, highlight_week=None):
                 y=hl["revenue"],
                 mode="markers",
                 name="Raporti nädal",
-                marker=dict(color="#e63946", size=14),
+                marker=dict(color=CHART_COLORS[1], size=12),
                 hoverinfo="skip",
             )
 
     fig.update_layout(
         yaxis_tickformat=",.0f",
         xaxis_tickformat="%d.%m.%y",
-        separators=", ",  # Eesti vorming: koma kümnendeks, tühik tuhandeteks
+        separators=", ",
+        paper_bgcolor="#ffffff",
+        plot_bgcolor="#ffffff",
+        xaxis=dict(showgrid=False),
+        yaxis=dict(gridcolor="#f0f1f3", gridwidth=1),
         legend=dict(orientation="h", y=1.1, x=1, xanchor="right"),
     )
     return fig
