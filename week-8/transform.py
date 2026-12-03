@@ -3,14 +3,10 @@ import logging
 
 logger = logging.getLogger(__name__)  # seadistus (basicConfig) on pipeline.py-s
 
-# Tehnilised id-d: topeltimpordil saab sama müük uued id-d, seega neid
-# duplikaatide otsimisel ei arvestata
-SALES_ID_COLS = ["id", "sale_id"]
-
 
 # 1. Puhastamine: duplikaadid, NULL-id, kuupäevad
-#    Müügiandmed: kliendita müük (külaline / poemüük) JÄÄB alles – see on ikka käive;
-#                 sama müük mitu korda (erinevad id-d) -> üks rida.
+#    Müügiandmed: kliendita müük (külaline / poemüük) JÄÄB alles – see on ikka käive.
+#    NB! Topeltread jms on puhastatud juba Supabase'i poolel (puhastatud andmete projekt).
 #    Kliendiandmed: ilma customer_id-ta rida ei saa ühegi müügiga siduda -> välja.
 def clean_data(df):
     if df.empty:
@@ -23,20 +19,6 @@ def clean_data(df):
         is_sales = "sale_date" in df_clean.columns
 
         if is_sales:
-            # Topeltimport: sama müük uue id-ga. Read, mis kattuvad kõigis
-            # veergudes peale id-de, loetakse duplikaadiks (alles jääb väikseim id).
-            key = [c for c in df_clean.columns if c not in SALES_ID_COLS]
-            if "id" in df_clean.columns:
-                df_clean = df_clean.sort_values("id", kind="stable")
-            before_dedup = len(df_clean)
-            df_clean = df_clean.drop_duplicates(subset=key, keep="first")
-            removed = before_dedup - len(df_clean)
-            if removed:
-                logger.warning(
-                    f"[TRANSFORM] clean_data: {removed} topeltrida eemaldatud "
-                    "(sama müük erineva id-ga)"
-                )
-
             # Nullable täisarv: puuduv klient jääb <NA>-ks, rida ei kao
             df_clean["customer_id"] = pd.to_numeric(
                 df_clean["customer_id"], errors="coerce"
