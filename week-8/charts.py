@@ -89,7 +89,9 @@ def chart_daily_by_location(df, start, end=None, locations=None):
     for trace in fig.data:
         if len(trace.x) > 0 and len(trace.y) > 0:
             fig.add_annotation(
-                x=trace.x[-1],
+                # Timestamp, mitte numpy datetime64: viimane annab JSON-is nanosekundid
+                # ja silt satub graafiku vasakusse serva
+                x=pd.Timestamp(trace.x[-1]),
                 y=trace.y[-1],
                 text=trace.name,
                 showarrow=False,

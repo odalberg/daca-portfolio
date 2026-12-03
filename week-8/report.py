@@ -47,6 +47,7 @@ logger = logging.getLogger(__name__)  # seadistus (basicConfig) on pipeline.py-s
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_DIR = os.path.join(SCRIPT_DIR, "output")
 TREND_WEEKS = 12  # mitu nädalat trendigraafikul (koos raporti nädalaga)
+LAST_YEAR_SHIFT = timedelta(weeks=52)  # võrdlus: sama periood eelmisel aastal
 REPORT_PREFIX = "weekly_report_"
 HTML_SUBDIR = "html"  # output/html/ – nädalaraportid (index.html jääb output/ juurde)
 CSV_SUBDIR = "csv"  # output/csv/  – toorandmed (gitignore'd)
@@ -121,6 +122,16 @@ def extract_report_data(week=None, latest=False):
     if raw_sales.empty:
         return raw_sales, pd.DataFrame(), week_start, week_end
     return raw_sales, fetch_table_data("customers"), week_start, week_end
+
+
+def extract_last_year_data(week_start, week_end):
+    """EXTRACT: sama trendiperiood aasta varem (-52 nädalat, et nädalad algaksid
+    ikka esmaspäeval). Tühi DataFrame, kui eelmise aasta andmeid pole.
+    """
+    ly_start = week_start - LAST_YEAR_SHIFT
+    ly_end = week_end - LAST_YEAR_SHIFT
+    trend_start = ly_start - timedelta(weeks=TREND_WEEKS - 1)
+    return fetch_sales(trend_start, ly_end), ly_start, ly_end
 
 
 def transform_report_data(raw_sales, raw_customers, week_start, week_end):
@@ -326,8 +337,11 @@ def write_index(output_dir=OUTPUT_DIR):
 # ---------------------------------------------------------------------------
 # 3. Põhifunktsioon
 # ---------------------------------------------------------------------------
-def create_report_figures(df, week_start, week_end):
+def create_report_figures(df, week_start, week_end, df_prev=None):
     """VISUALIZE: arvutab nädala KPI-d, asukohtade kokkuvõtte ja 3 graafikut.
+
+    df_prev: valikuline, sama trendiperiood eelmisel aastal (transform_report_data
+             väljund) -> nädalase käibe graafikule tuleb eelmise aasta joon.
 
     Tagastab dict'i {kpis, summary, figs, weekly} või None, kui nädalal müüke pole.
     """
@@ -337,6 +351,11 @@ def create_report_figures(df, week_start, week_end):
         return None
 
     weekly = calculate_weekly_aggregates(df)
+    weekly_prev = (
+        calculate_weekly_aggregates(df_prev)
+        if df_prev is not None and not df_prev.empty
+        else None
+    )
     summary = (
         week_df.groupby("store_location")
         .agg(tellimusi=("invoice_id", "nunique"), käive=("total_price", "sum"))
@@ -352,7 +371,7 @@ def create_report_figures(df, week_start, week_end):
         "figs": [
             chart_daily_by_location(week_df, week_start),
             chart_location_totals(summary),
-            create_weekly_chart(weekly, highlight_week=week_end),
+            create_weekly_chart(weekly, highlight_week=week_end, df_prev=weekly_prev),
         ],
     }
 

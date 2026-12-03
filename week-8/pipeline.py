@@ -24,6 +24,7 @@ from report import (
     create_report_figures,
     export_report,
     export_results,
+    extract_last_year_data,
     extract_report_data,
     select_week_raw,
     transform_report_data,
@@ -67,8 +68,11 @@ def run_pipeline(week=None, output_dir=OUTPUT_DIR, latest=False):
             return skip(
                 f"Perioodil kuni {week_end} müügiandmeid pole, raportit ei tehtud"
             )
+        # Võrdluseks sama periood eelmisel aastal (võib olla tühi)
+        raw_sales_ly, ly_start, ly_end = extract_last_year_data(week_start, week_end)
         logging.info(
-            f"[EXTRACT] Lõpp: {len(raw_sales)} müügirida, {len(raw_customers)} klienti "
+            f"[EXTRACT] Lõpp: {len(raw_sales)} müügirida, {len(raw_customers)} klienti, "
+            f"{len(raw_sales_ly)} eelmise aasta müügirida "
             f"(raporti nädal {week_start} – {week_end})"
         )
 
@@ -77,11 +81,19 @@ def run_pipeline(week=None, output_dir=OUTPUT_DIR, latest=False):
         sales = transform_report_data(raw_sales, raw_customers, week_start, week_end)
         if sales.empty:
             raise ValueError("Pärast puhastamist andmeid ei jäänud")
-        logging.info(f"[TRANSFORM] Lõpp: {len(sales)} rida")
+        sales_ly = (
+            transform_report_data(raw_sales_ly, raw_customers, ly_start, ly_end)
+            if not raw_sales_ly.empty
+            else None
+        )
+        logging.info(
+            f"[TRANSFORM] Lõpp: {len(sales)} rida, "
+            f"eelmine aasta {0 if sales_ly is None else len(sales_ly)} rida"
+        )
 
         # 3. Visualize (Roll C): raporti graafikud (sh create_weekly_chart)
         logging.info("[VISUALIZE] Algus")
-        report = create_report_figures(sales, week_start, week_end)
+        report = create_report_figures(sales, week_start, week_end, df_prev=sales_ly)
         if report is None:
             return skip(
                 f"Nädalal {week_start} – {week_end} müüke pole, raportit ei tehtud"
