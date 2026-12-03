@@ -300,29 +300,20 @@ def load_data(start: date, end: date):
     )
     sales = clean_data(raw_sales)
     if sales.empty:
-        return pd.DataFrame(), {}
+        return pd.DataFrame()
 
     period_end = pd.Timestamp(end + timedelta(days=1))
     sales = sales[sales["sale_date"] < period_end]
     customers = clean_data(fetch_table_data("customers"))
 
-    # Mitu toorida perioodis oli ja mitu jäi pärast puhastust (topeltread jms)
-    raw_ts = pd.to_datetime(raw_sales["sale_date"], errors="coerce")
-    stats = {
-        "raw_rows": int(
-            ((raw_ts >= pd.Timestamp(start)) & (raw_ts < period_end)).sum()
-        ),
-        "clean_rows": len(sales),
-    }
-
     df = add_store_location(merge_datasets(sales, customers), LOCATIONS)
     if not df.empty:
         df["day"] = df["sale_date"].dt.normalize()
-    return df, stats
+    return df
 
 
 try:
-    df, load_stats = load_data(start_date, end_date)
+    df = load_data(start_date, end_date)
 except DataFetchError as err:
     stop_with_fetch_error(err)
 
@@ -391,13 +382,6 @@ k2.metric("Tellimusi", fmt_int(kpis["total_orders"]))
 k3.metric("Keskmine tellimus", fmt_eur(kpis["avg_order_value"]))
 k4.metric("Unikaalseid kliente", fmt_int(kpis["unique_customers"]))
 
-# Periood ja ridade arv nähtavaks, et numbreid saaks SQL-iga võrrelda
-removed = load_stats.get("raw_rows", 0) - load_stats.get("clean_rows", 0)
-st.caption(
-    f"Periood {start_date:%d.%m.%Y} – {end_date:%d.%m.%Y} · "
-    f"{fmt_int(len(df))} müügirida"
-    + (f" · {fmt_int(removed)} topelt- või vigast rida eemaldatud" if removed else "")
-)
 
 st.divider()
 
