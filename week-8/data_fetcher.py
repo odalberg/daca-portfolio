@@ -1,15 +1,24 @@
+import logging
 import os
+
 import pandas as pd
 from dotenv import load_dotenv
 from supabase import create_client
 
-# 1. Leiame .env faili asukohad os.path.join abil
+logger = logging.getLogger(__name__)  # seadistus (basicConfig) on pipeline.py-s
+
+
+class DataFetchError(Exception):
+    """Supabase'ist ei õnnestunud andmeid pärida (ühendus, võtmed või päring)."""
+
+
+# 1. Leiame .env faili: kõigepealt skripti kaustast, siis peakaustast.
+#    GitHub Actionsis ja Streamlit Cloudis tulevad väärtused keskkonnamuutujatest.
 script_dir = os.path.dirname(os.path.abspath(__file__))
 
 possible_env_paths = [
-    os.path.join(script_dir, ".env"),  # 1. Praegusest kaustast (nt week 8)
-    os.path.join(script_dir, "..", "week 7", ".env"),  # 2. Otse week 7 kaustast
-    os.path.join(script_dir, "..", ".env"),  # 3. Peakaustast
+    os.path.join(script_dir, ".env"),  # 1. Praegusest kaustast (week-8)
+    os.path.join(script_dir, "..", ".env"),  # 2. Peakaustast
 ]
 
 # Laeme esimese olemasoleva .env faili
@@ -24,8 +33,16 @@ supabase_key = os.getenv("SUPABASE_KEY")
 if supabase_url and supabase_key:
     supabase = create_client(supabase_url, supabase_key)
 else:
-    print("❌ VIGA: SUPABASE_URL või SUPABASE_KEY puudub!")
+    logger.error("SUPABASE_URL või SUPABASE_KEY puudub!")
     supabase = None
+
+
+def _client():
+    if not supabase:
+        raise DataFetchError(
+            "Supabase ühendus puudub: SUPABASE_URL või SUPABASE_KEY on määramata"
+        )
+    return supabase
 
 
 # 2. Üks üldine funktsioon tabelite pärimiseks Supabase'ist
@@ -33,10 +50,10 @@ def fetch_table_data(table_name, start_date=None, end_date=None, date_col="sale_
     """Pärib andmed Supabase API-st tabeli nime järgi.
 
     Toetab kuupäevafiltreid ja automaatset pagineerimist.
+    Tühi DataFrame = perioodil andmeid pole. Ühenduse või päringu vea korral
+    tõstetakse DataFetchError (et viga ei paistaks välja nagu "andmeid pole").
     """
-    if not supabase:
-        print("❌ VIGA: Supabase ühendus puudub!")
-        return pd.DataFrame()
+    client = _client()
 
     try:
         all_data = []
@@ -44,7 +61,7 @@ def fetch_table_data(table_name, start_date=None, end_date=None, date_col="sale_
         page = 0
 
         while True:
-            query = supabase.table(table_name).select("*")
+            query = client.table(table_name).select("*")
 
             # Kuupäevafiltrid (kui need on määramisel kaasa antud)
             if start_date:
@@ -66,15 +83,37 @@ def fetch_table_data(table_name, start_date=None, end_date=None, date_col="sale_
                 break
             page += 1
 
+        logger.info(f"[FETCH] {table_name}: {len(all_data)} rida")
         return pd.DataFrame(all_data)
 
     except Exception as e:
-        print(f"❌ Viga tabeli '{table_name}' pärimisel: {e}")
-        return pd.DataFrame()
+        raise DataFetchError(f"Viga tabeli '{table_name}' pärimisel: {e}") from e
+
+
+def latest_sale_date(table_name="sales", date_col="sale_date"):
+    """Viimane müügikuupäev tabelis (date) või None, kui tabel on tühi."""
+    client = _client()
+    try:
+        response = (
+            client.table(table_name)
+            .select(date_col)
+            .not_.is_(date_col, "null")
+            .order(date_col, desc=True)
+            .limit(1)
+            .execute()
+        )
+    except Exception as e:
+        raise DataFetchError(f"Viga viimase kuupäeva pärimisel: {e}") from e
+
+    if not response.data:
+        return None
+    value = pd.to_datetime(response.data[0][date_col], errors="coerce")
+    return None if pd.isna(value) else value.date()
 
 
 # 3. Testimine
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     print("=== ALUSTAME TESTIMIST ===\n")
 
     tables = ["sales", "customers", "products"]
@@ -82,3 +121,5 @@ if __name__ == "__main__":
     for table in tables:
         df = fetch_table_data(table)
         print(f"Tabel '{table}' laetud: {len(df)} rida")
+
+    print(f"Viimane müügikuupäev: {latest_sale_date()}")

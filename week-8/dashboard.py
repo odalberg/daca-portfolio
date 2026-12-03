@@ -6,16 +6,17 @@ Streamlit dashboard — Urbanstyle müügikäive asukohtade lõikes.
 Run with:
     streamlit run dashboard.py
 
-Requires data_fetcher.py in the same folder and a valid .env with
-SUPABASE_URL and SUPABASE_KEY.
+Requires data_fetcher.py, transform.py and charts.py in the same folder and
+SUPABASE_URL + SUPABASE_KEY (.env locally, Secrets on Streamlit Cloud).
 """
 
-import pandas as pd
-import plotly.express as px
-import streamlit as st
+import importlib
 from datetime import date, timedelta
 
-from data_fetcher import fetch_table_data
+import pandas as pd
+import streamlit as st
+
+from data_fetcher import DataFetchError, fetch_table_data, latest_sale_date
 from transform import (
     add_store_location,
     calculate_kpis,
@@ -23,14 +24,14 @@ from transform import (
     clean_data,
     merge_datasets,
 )
-import importlib
-import visualize_export
+import charts
 
 # Streamlit Cloud keeps imported modules in memory between reruns. After a
-# git pull it can rerun the new dashboard.py with the OLD visualize_export
+# git pull it can rerun the new dashboard.py with the OLD charts module
 # still loaded (-> "unexpected keyword argument"). Reload it every run.
-importlib.reload(visualize_export)
-from visualize_export import (
+importlib.reload(charts)
+from charts import (
+    LOCATIONS,
     chart_daily_by_location,
     chart_location_totals,
     create_weekly_chart,
@@ -39,7 +40,6 @@ from visualize_export import (
 # ---------------------------------------------------------------------------
 # Config
 # ---------------------------------------------------------------------------
-LOCATIONS = ["Tallinn", "Tartu", "Pärnu", "Online"]
 TREND_WEEKS = 12  # nädalat trendi graafikul
 
 # Force light theme in code (works even when the viewer's browser/OS is in
@@ -209,14 +209,26 @@ st.caption("Päevane käive asukohtade lõikes — andmed otse Supabase'ist")
 
 
 # ---------------------------------------------------------------------------
-# Helper: previous Mon–Sun week
+# Default period: last full Mon–Sun week that has data
 # ---------------------------------------------------------------------------
-def previous_week_range():
-    today = date.today()
-    this_monday = today - timedelta(days=today.weekday())
-    prev_monday = this_monday - timedelta(days=7)
-    prev_sunday = prev_monday + timedelta(days=6)
-    return prev_monday, prev_sunday
+@st.cache_data(ttl=600, show_spinner=False)
+def default_week():
+    """Viimane täisnädal andmetes (tulevikukuupäevi ei arvestata).
+
+    Kui andmed on värsked, on see eelmine nädal; testandmetega viimane
+    nädal, kus müüke oli.
+    """
+    last_day = min(latest_sale_date() or date.today(), date.today())
+    # Nädal enne seda nädalat, kuhu kuulub last_day + 1 päev:
+    # kui last_day on pühapäev, on see last_day enda nädal.
+    ref = last_day + timedelta(days=1)
+    monday = ref - timedelta(days=ref.weekday()) - timedelta(days=7)
+    return monday, monday + timedelta(days=6)
+
+
+def stop_with_fetch_error(err):
+    st.error(f"Andmete laadimine Supabase'ist ebaõnnestus: {err}")
+    st.stop()
 
 
 # ---------------------------------------------------------------------------
@@ -224,19 +236,20 @@ def previous_week_range():
 # ---------------------------------------------------------------------------
 st.sidebar.header("Filtrid")
 
-# Default period: last week of 2023 (Mon 25.12 – Sun 31.12)
-default_start = date(2023, 12, 25)
-default_end = date(2023, 12, 31)
+try:
+    default_start, default_end = default_week()
+except DataFetchError as err:
+    stop_with_fetch_error(err)
 
 start_date = st.sidebar.date_input(
     "Alguskuupäev",
     value=default_start,
-    help="Vaikimisi 2023 viimase nädala esmaspäev",
+    help="Vaikimisi viimase täisnädala esmaspäev",
 )
 end_date = st.sidebar.date_input(
     "Lõppkuupäev",
     value=default_end,
-    help="Vaikimisi 2023 viimase nädala pühapäev",
+    help="Vaikimisi viimase täisnädala pühapäev",
 )
 
 selected_locations = st.sidebar.multiselect(
@@ -279,7 +292,10 @@ def load_data(start: date, end: date):
     return df
 
 
-df = load_data(start_date, end_date)
+try:
+    df = load_data(start_date, end_date)
+except DataFetchError as err:
+    stop_with_fetch_error(err)
 
 
 # ---------------------------------------------------------------------------
@@ -320,13 +336,6 @@ if df.empty:
 # ---------------------------------------------------------------------------
 # Aggregation
 # ---------------------------------------------------------------------------
-daily = (
-    df.groupby(["day", "store_location"])["total_price"]
-    .sum()
-    .reset_index(name="käive")
-    .sort_values("day")
-)
-
 # One invoice = one order (same rule as transform.calculate_kpis)
 summary = (
     df.groupby("store_location")
@@ -358,23 +367,33 @@ st.divider()
 col_line, col_bar = st.columns([2, 1])
 with col_line:
     st.plotly_chart(
-        chart_daily_by_location(df, start_date), use_container_width=True, theme=None
+        chart_daily_by_location(df, start_date, end_date, selected_locations),
+        use_container_width=True,
+        theme=None,
     )
 with col_bar:
     st.plotly_chart(
-        chart_location_totals(summary), use_container_width=True, theme=None
+        chart_location_totals(summary, title="Käive asukohtade kaupa"),
+        use_container_width=True,
+        theme=None,
     )
 
 # ---------------------------------------------------------------------------
 # Chart 3 — 12-week trend (matches HTML report)
 # ---------------------------------------------------------------------------
-trend_df = load_trend_data(start_date, end_date)
+try:
+    trend_df = load_trend_data(start_date, end_date)
+except DataFetchError as err:
+    stop_with_fetch_error(err)
 if not trend_df.empty:
     weekly = calculate_weekly_aggregates(trend_df).tail(TREND_WEEKS)
     # Sama periood eelmisel aastal: -52 nädalat (364 päeva), et nädalad
     # algaksid ikka esmaspäeval ja lõpeksid pühapäeval.
     ly_shift = timedelta(weeks=52)
-    trend_ly = load_trend_data(start_date - ly_shift, end_date - ly_shift)
+    try:
+        trend_ly = load_trend_data(start_date - ly_shift, end_date - ly_shift)
+    except DataFetchError as err:
+        stop_with_fetch_error(err)
     weekly_prev = (
         calculate_weekly_aggregates(trend_ly).tail(TREND_WEEKS)
         if not trend_ly.empty

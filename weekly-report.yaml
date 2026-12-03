@@ -44,6 +44,8 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      # Exit code 1 (red run) when the pipeline fails; a week with no sales
+      # exits 0 with a yellow "Weekly report skipped" warning.
       - name: Run pipeline
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -55,6 +57,15 @@ jobs:
           else
             python pipeline.py
           fi
+
+      # Raw CSV is gitignored, so keep it as a downloadable run artifact instead
+      - name: Upload raw CSV
+        uses: actions/upload-artifact@v4
+        with:
+          name: sales-raw-csv
+          path: week-8/output/csv/*.csv
+          if-no-files-found: ignore
+          retention-days: 90
 
       - name: Commit and push report
         run: |

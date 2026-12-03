@@ -5,6 +5,8 @@ logger = logging.getLogger(__name__)  # seadistus (basicConfig) on pipeline.py-s
 
 
 # 1. Puhastamine: duplikaadid, NULL-id, kuupäevad
+#    Müügiandmed: kliendita müük (külaline / poemüük) JÄÄB alles – see on ikka käive.
+#    Kliendiandmed: ilma customer_id-ta rida ei saa ühegi müügiga siduda -> välja.
 def clean_data(df):
     if df.empty:
         logger.warning("[TRANSFORM] clean_data: sisend on tühi!")
@@ -12,11 +14,20 @@ def clean_data(df):
 
     try:
         rows_before = len(df)
-        df_clean = df.drop_duplicates().dropna(subset=["customer_id"]).copy()
-        df_clean["customer_id"] = df_clean["customer_id"].astype("int64")
+        df_clean = df.drop_duplicates().copy()
+        is_sales = "sale_date" in df_clean.columns
+
+        if is_sales:
+            # Nullable täisarv: puuduv klient jääb <NA>-ks, rida ei kao
+            df_clean["customer_id"] = pd.to_numeric(
+                df_clean["customer_id"], errors="coerce"
+            ).astype("Int64")
+        else:
+            df_clean = df_clean.dropna(subset=["customer_id"])
+            df_clean["customer_id"] = df_clean["customer_id"].astype("int64")
 
         # Müügiandmed: vigane kuupäev välja, puuduv summa -> 0
-        if "sale_date" in df_clean.columns:
+        if is_sales:
             df_clean["sale_date"] = pd.to_datetime(
                 df_clean["sale_date"], errors="coerce"
             )
@@ -24,6 +35,12 @@ def clean_data(df):
             df_clean[["quantity", "unit_price", "total_price"]] = df_clean[
                 ["quantity", "unit_price", "total_price"]
             ].fillna(0)
+
+            no_customer = int(df_clean["customer_id"].isna().sum())
+            if no_customer:
+                logger.info(
+                    f"[TRANSFORM] clean_data: {no_customer} müüki ilma kliendita (jäävad alles)"
+                )
 
         # Kliendiandmed: kuupäev datetime'iks, puuduv tase -> 'none'
         if "registration_date" in df_clean.columns:
@@ -99,13 +116,24 @@ def merge_datasets(df_sales, df_customers):
         return df_sales
 
     try:
-        merged = pd.merge(df_sales, df_customers, on="customer_id", how="left")
+        # Sama tüüp mõlemal pool (müügis nullable Int64), et liitmine ei kukuks
+        customers = df_customers.assign(
+            customer_id=df_customers["customer_id"].astype("Int64")
+        )
+        merged = pd.merge(
+            df_sales, customers, on="customer_id", how="left", indicator=True
+        )
 
-        unmatched = merged["first_name"].isna().sum()
+        # Kliendita müük (customer_id puudub) on lubatud; hoiatame ainult siis,
+        # kui customer_id on olemas, aga kliente tabelis sellist pole.
+        unmatched = int(
+            ((merged["_merge"] == "left_only") & merged["customer_id"].notna()).sum()
+        )
         if unmatched:
             logger.warning(
-                f"[TRANSFORM] merge_datasets: {unmatched} rida ilma kliendita"
+                f"[TRANSFORM] merge_datasets: {unmatched} müügil on tundmatu customer_id"
             )
+        merged = merged.drop(columns="_merge")
 
         logger.info(f"[TRANSFORM] merge_datasets: {len(merged)} rida")
         return merged
