@@ -65,6 +65,9 @@ def chart_daily_by_location(df, start, end=None, locations=None):
         color="store_location",
         category_orders={"store_location": locations},
         color_discrete_map={loc: location_color(loc) for loc in locations},
+        # Alati SVG: pika perioodi (>1000 punkti) korral valiks Plotly muidu WebGL-i
+        # (scattergl), mis ei toeta line_shape="spline" -> ValueError
+        render_mode="svg",
         title="Päevane käive asukohtade lõikes",
         labels={"day": "Päev", "käive": "Käive (EUR)", "store_location": "Asukoht"},
         template="simple_white",
