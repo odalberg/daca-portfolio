@@ -16,7 +16,12 @@ from datetime import date, timedelta
 import pandas as pd
 import streamlit as st
 
-from data_fetcher import DataFetchError, fetch_table_data, latest_sale_date
+from data_fetcher import (
+    DataFetchError,
+    fetch_invoice_index,
+    fetch_table_data,
+    latest_sale_date,
+)
 from transform import (
     add_store_location,
     calculate_kpis,
@@ -255,6 +260,10 @@ def stop_with_fetch_error(err):
 # ---------------------------------------------------------------------------
 st.sidebar.header("Filtrid")
 
+# Kalendri vahemik: viimane aasta = tänavune aasta (mitte Streamlit'i vaikimisi +10 a)
+CALENDAR_MIN = date(date.today().year - 10, 1, 1)
+CALENDAR_MAX = date(date.today().year, 12, 31)
+
 try:
     default_start, default_end = default_week()
 except DataFetchError as err:
@@ -262,11 +271,15 @@ except DataFetchError as err:
 
 start_date = st.sidebar.date_input(
     "Alguskuupäev",
+    min_value=CALENDAR_MIN,
+    max_value=CALENDAR_MAX,
     value=default_start,
     help="Vaikimisi viimase täisnädala esmaspäev",
 )
 end_date = st.sidebar.date_input(
     "Lõppkuupäev",
+    min_value=CALENDAR_MIN,
+    max_value=CALENDAR_MAX,
     value=default_end,
     help="Vaikimisi viimase täisnädala pühapäev",
 )
@@ -290,6 +303,12 @@ if not selected_locations:
 # Data — cached so Supabase isn't re-queried on every widget interaction.
 # Cache expires after 10 minutes.
 # ---------------------------------------------------------------------------
+@st.cache_data(ttl=600, show_spinner=False)
+def load_invoice_index():
+    """id + invoice_id kogu müügitabelist (duplikaatide eemaldamiseks, vt transform.py)."""
+    return fetch_invoice_index()
+
+
 @st.cache_data(ttl=600, show_spinner="Laen andmeid Supabase'ist…")
 def load_data(start: date, end: date):
     # +1 day so sales with a time on the end date are included
@@ -298,7 +317,7 @@ def load_data(start: date, end: date):
         start_date=start.isoformat(),
         end_date=(end + timedelta(days=1)).isoformat(),
     )
-    sales = clean_data(raw_sales)
+    sales = clean_data(raw_sales, load_invoice_index())
     if sales.empty:
         return pd.DataFrame()
 
@@ -330,7 +349,7 @@ def load_trend_data(start: date, end: date):
         start_date=trend_start.isoformat(),
         end_date=(end + timedelta(days=1)).isoformat(),
     )
-    sales = clean_data(raw_sales)
+    sales = clean_data(raw_sales, load_invoice_index())
     if sales.empty:
         return pd.DataFrame()
     sales = sales[sales["sale_date"] < pd.Timestamp(end + timedelta(days=1))]

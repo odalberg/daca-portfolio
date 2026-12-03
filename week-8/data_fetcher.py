@@ -46,7 +46,9 @@ def _client():
 
 
 # 2. Üks üldine funktsioon tabelite pärimiseks Supabase'ist
-def fetch_table_data(table_name, start_date=None, end_date=None, date_col="sale_date"):
+def fetch_table_data(
+    table_name, start_date=None, end_date=None, date_col="sale_date", columns="*"
+):
     """Pärib andmed Supabase API-st tabeli nime järgi.
 
     Toetab kuupäevafiltreid ja automaatset pagineerimist.
@@ -61,7 +63,7 @@ def fetch_table_data(table_name, start_date=None, end_date=None, date_col="sale_
         page = 0
 
         while True:
-            query = client.table(table_name).select("*")
+            query = client.table(table_name).select(columns)
 
             # Kuupäevafiltrid (kui need on määramisel kaasa antud)
             if start_date:
@@ -88,6 +90,15 @@ def fetch_table_data(table_name, start_date=None, end_date=None, date_col="sale_
 
     except Exception as e:
         raise DataFetchError(f"Viga tabeli '{table_name}' pärimisel: {e}") from e
+
+
+def fetch_invoice_index(table_name="sales"):
+    """Kogu müügitabeli id + invoice_id (ainult need 2 veergu, et päring oleks kerge).
+
+    Vajalik duplikaatide eemaldamiseks: iga arve kohta jääb alles väikseima id-ga
+    rida KOGU tabeli ulatuses, mitte ainult valitud perioodis.
+    """
+    return fetch_table_data(table_name, columns="id,invoice_id")
 
 
 def latest_sale_date(table_name="sales", date_col="sale_date"):

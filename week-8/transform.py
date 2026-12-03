@@ -6,9 +6,36 @@ logger = logging.getLogger(__name__)  # seadistus (basicConfig) on pipeline.py-s
 
 # 1. Puhastamine: duplikaadid, NULL-id, kuupäevad
 #    Müügiandmed: kliendita müük (külaline / poemüük) JÄÄB alles – see on ikka käive.
-#    NB! Topeltread jms on puhastatud juba Supabase'i poolel (puhastatud andmete projekt).
+#                 Duplikaadid: üks rida arve (invoice_id) kohta, alles jääb väikseim id
+#                 (sama reegel mis SQL-is: id IN (SELECT MIN(id) ... GROUP BY invoice_id)).
 #    Kliendiandmed: ilma customer_id-ta rida ei saa ühegi müügiga siduda -> välja.
-def clean_data(df):
+def remove_duplicate_invoices(df_sales, invoice_index=None):
+    """Jätab iga invoice_id kohta alles ainult väikseima id-ga rea.
+
+    invoice_index: kogu müügitabeli veerud id + invoice_id (data_fetcher.fetch_invoice_index).
+                   Siis arvestatakse väikseimat id-d kogu tabeli üle, täpselt nagu SQL-is.
+                   Puudub -> väikseim id ainult df_sales'i enda ridade seast.
+    """
+    if df_sales.empty or "id" not in df_sales.columns:
+        return df_sales
+
+    source = (
+        invoice_index
+        if invoice_index is not None and not invoice_index.empty
+        else df_sales
+    )
+    keep_ids = source.dropna(subset=["invoice_id"]).groupby("invoice_id")["id"].min()
+    deduped = df_sales[df_sales["id"].isin(keep_ids)]
+
+    removed = len(df_sales) - len(deduped)
+    if removed:
+        logger.info(
+            f"[TRANSFORM] remove_duplicate_invoices: {removed} duplikaatrida eemaldatud"
+        )
+    return deduped
+
+
+def clean_data(df, invoice_index=None):
     if df.empty:
         logger.warning("[TRANSFORM] clean_data: sisend on tühi!")
         return df
@@ -33,6 +60,7 @@ def clean_data(df):
                 df_clean["sale_date"], errors="coerce"
             )
             df_clean = df_clean.dropna(subset=["sale_date", "invoice_id"])
+            df_clean = remove_duplicate_invoices(df_clean, invoice_index)
             df_clean[["quantity", "unit_price", "total_price"]] = df_clean[
                 ["quantity", "unit_price", "total_price"]
             ].fillna(0)

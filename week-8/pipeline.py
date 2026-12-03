@@ -19,6 +19,7 @@ import sys
 import time
 from datetime import date
 
+from data_fetcher import fetch_invoice_index
 from report import (
     OUTPUT_DIR,
     create_report_figures,
@@ -68,6 +69,8 @@ def run_pipeline(week=None, output_dir=OUTPUT_DIR, latest=False):
             return skip(
                 f"Perioodil kuni {week_end} müügiandmeid pole, raportit ei tehtud"
             )
+        # Duplikaatide eemaldamiseks: id + invoice_id kogu tabelist
+        invoice_index = fetch_invoice_index()
         # Võrdluseks sama periood eelmisel aastal (võib olla tühi)
         raw_sales_ly, ly_start, ly_end = extract_last_year_data(week_start, week_end)
         logging.info(
@@ -78,11 +81,15 @@ def run_pipeline(week=None, output_dir=OUTPUT_DIR, latest=False):
 
         # 2. Transform (Roll B)
         logging.info("[TRANSFORM] Algus")
-        sales = transform_report_data(raw_sales, raw_customers, week_start, week_end)
+        sales = transform_report_data(
+            raw_sales, raw_customers, week_start, week_end, invoice_index
+        )
         if sales.empty:
             raise ValueError("Pärast puhastamist andmeid ei jäänud")
         sales_ly = (
-            transform_report_data(raw_sales_ly, raw_customers, ly_start, ly_end)
+            transform_report_data(
+                raw_sales_ly, raw_customers, ly_start, ly_end, invoice_index
+            )
             if not raw_sales_ly.empty
             else None
         )

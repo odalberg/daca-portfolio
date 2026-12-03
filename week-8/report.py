@@ -134,12 +134,14 @@ def extract_last_year_data(week_start, week_end):
     return fetch_sales(trend_start, ly_end), ly_start, ly_end
 
 
-def transform_report_data(raw_sales, raw_customers, week_start, week_end):
+def transform_report_data(
+    raw_sales, raw_customers, week_start, week_end, invoice_index=None
+):
     """TRANSFORM: puhastab, liidab kliendid, lisab store_location ja lõikab perioodi.
 
     Tagastab df-i (trendiperiood kuni raporti nädala lõpuni) või tühja df-i.
     """
-    sales = clean_data(raw_sales)
+    sales = clean_data(raw_sales, invoice_index)
     if sales.empty:
         return pd.DataFrame()
     customers = clean_data(raw_customers)

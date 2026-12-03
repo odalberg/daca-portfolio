@@ -88,23 +88,32 @@ def chart_daily_by_location(df, start, end=None, locations=None):
         yaxis=dict(gridcolor="#f0f1f3", gridwidth=1),
         margin=dict(r=70),
     )
-    # End-of-line labels instead of a separate legend box
-    for trace in fig.data:
-        if len(trace.x) > 0 and len(trace.y) > 0:
-            fig.add_annotation(
-                # Timestamp, mitte numpy datetime64: viimane annab JSON-is nanosekundid
-                # ja silt satub graafiku vasakusse serva
-                x=pd.Timestamp(trace.x[-1]),
-                y=trace.y[-1],
-                text=trace.name,
-                showarrow=False,
-                xanchor="left",
-                xshift=8,
-                font=dict(
-                    color=location_color(trace.name),
-                    size=11,
-                ),
-            )
+    # End-of-line labels instead of a separate legend box.
+    # Sildid lükatakse üksteisest lahku (min vahe ~7% y-telje ulatusest),
+    # et lähedased jooned (nt Tallinn ja Online) ei kirjutaks silte üksteise peale.
+    labels = [
+        (trace.name, pd.Timestamp(trace.x[-1]), float(trace.y[-1]))
+        for trace in fig.data
+        if len(trace.x) > 0 and len(trace.y) > 0
+    ]
+    y_max = max((float(max(t.y)) for t in fig.data if len(t.y)), default=0)
+    y_min = min((float(min(t.y)) for t in fig.data if len(t.y)), default=0)
+    gap = max(y_max - min(y_min, 0), 1) * 0.07
+    placed = []
+    for name, x_last, y_last in sorted(labels, key=lambda item: item[2]):
+        y_label = y_last if not placed else max(y_last, placed[-1] + gap)
+        placed.append(y_label)
+        fig.add_annotation(
+            # Timestamp, mitte numpy datetime64: viimane annab JSON-is nanosekundid
+            # ja silt satub graafiku vasakusse serva
+            x=x_last,
+            y=y_label,
+            text=name,
+            showarrow=False,
+            xanchor="left",
+            xshift=8,
+            font=dict(color=location_color(name), size=11),
+        )
     return fig
 
 
