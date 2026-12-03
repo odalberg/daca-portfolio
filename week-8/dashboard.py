@@ -37,9 +37,28 @@ from charts import (
     create_weekly_chart,
 )
 
+
 # ---------------------------------------------------------------------------
 # Config
 # ---------------------------------------------------------------------------
+def fmt_int(value):
+    """12345 -> '12 345' (Eesti vorming: tühik tuhandete eraldajana)."""
+    return f"{int(value):,}".replace(",", " ")
+
+
+def fmt_eur(value, decimals=2):
+    """12345.6 -> '12 345,60 €'."""
+    return f"{value:,.{decimals}f}".replace(",", " ").replace(".", ",") + " €"
+
+
+def fmt_eur_short(value):
+    """Lühike summa KPI-kaardile: alla miljoni '837 €' / '41 234 €',
+    alates miljonist '2,19 mln €' (et kaardil number ära ei lõikuks)."""
+    if abs(value) >= 1_000_000:
+        return f"{value / 1_000_000:.2f}".replace(".", ",") + " mln €"
+    return fmt_eur(value, decimals=0)
+
+
 TREND_WEEKS = 12  # nädalat trendi graafikul
 
 # Force light theme in code (works even when the viewer's browser/OS is in
@@ -281,19 +300,29 @@ def load_data(start: date, end: date):
     )
     sales = clean_data(raw_sales)
     if sales.empty:
-        return pd.DataFrame()
+        return pd.DataFrame(), {}
 
-    sales = sales[sales["sale_date"] < pd.Timestamp(end + timedelta(days=1))]
+    period_end = pd.Timestamp(end + timedelta(days=1))
+    sales = sales[sales["sale_date"] < period_end]
     customers = clean_data(fetch_table_data("customers"))
+
+    # Mitu toorida perioodis oli ja mitu jäi pärast puhastust (topeltread jms)
+    raw_ts = pd.to_datetime(raw_sales["sale_date"], errors="coerce")
+    stats = {
+        "raw_rows": int(
+            ((raw_ts >= pd.Timestamp(start)) & (raw_ts < period_end)).sum()
+        ),
+        "clean_rows": len(sales),
+    }
 
     df = add_store_location(merge_datasets(sales, customers), LOCATIONS)
     if not df.empty:
         df["day"] = df["sale_date"].dt.normalize()
-    return df
+    return df, stats
 
 
 try:
-    df = load_data(start_date, end_date)
+    df, load_stats = load_data(start_date, end_date)
 except DataFetchError as err:
     stop_with_fetch_error(err)
 
@@ -353,10 +382,22 @@ summary_display = summary.round(0).astype(int)
 kpis = calculate_kpis(df)
 
 k1, k2, k3, k4 = st.columns(4)
-k1.metric("Kokku käive", f"{kpis['total_revenue']:,.0f} EUR")
-k2.metric("Tellimusi", f"{kpis['total_orders']:,}")
-k3.metric("Keskmine tellimus", f"{kpis['avg_order_value']:,.2f} EUR")
-k4.metric("Unikaalseid kliente", f"{kpis['unique_customers']:,}")
+k1.metric(
+    "Kokku käive",
+    fmt_eur_short(kpis["total_revenue"]),
+    help=f"Täpselt {fmt_eur(kpis['total_revenue'])}",
+)
+k2.metric("Tellimusi", fmt_int(kpis["total_orders"]))
+k3.metric("Keskmine tellimus", fmt_eur(kpis["avg_order_value"]))
+k4.metric("Unikaalseid kliente", fmt_int(kpis["unique_customers"]))
+
+# Periood ja ridade arv nähtavaks, et numbreid saaks SQL-iga võrrelda
+removed = load_stats.get("raw_rows", 0) - load_stats.get("clean_rows", 0)
+st.caption(
+    f"Periood {start_date:%d.%m.%Y} – {end_date:%d.%m.%Y} · "
+    f"{fmt_int(len(df))} müügirida"
+    + (f" · {fmt_int(removed)} topelt- või vigast rida eemaldatud" if removed else "")
+)
 
 st.divider()
 

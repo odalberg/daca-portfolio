@@ -260,6 +260,7 @@ def create_weekly_chart(df_weekly, highlight_week=None, df_prev=None):
             showline=False,
             ticks="",
             tickformat=",.0f",
+            labelalias={"0": ""},  # alumist nulli ei näidata (paistis x-teljel)
             tickfont=dict(color="#8a909c", size=11),
             title=None,
             rangemode="tozero",
